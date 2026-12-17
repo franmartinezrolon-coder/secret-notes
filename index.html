@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Secret Notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --bg:#FBF7F4; --card:#FFFFFF; --ink:#2B2530; --muted:#6E6470; --line:#EDE4DE; --field:#E4D9D2;
+    /* yours: pink */  --my-bg:#FFF6F8; --my-line:#F7D3DE; --my-tint:#FBD5E0; --my-strong:#F4B3C6; --my-ink:#8A2450; --my-sub:#8A6672; --my-btn:#C2416B; --my-dot:#E86A93;
+    /* theirs: blue */ --th-bg:#F4FAFE; --th-line:#CBE4F4; --th-tint:#D3E9F7; --th-strong:#A9D3EE; --th-ink:#1F5C85; --th-sub:#4F7590; --th-dot:#4F9FD6;
+    /* yes button: lilac */ --yes:#CDBDF0; --yes-on:#B9A5EA; --yes-ink:#3B2A66; --ring:#8B6FD6; --ring-track:#EFE8F7;
+    --ok:#3F9B6A; --ok-bg:#E8F6EE; --ok-ink:#1E5C3B;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+  h1,h2{font-family:Fraunces,Georgia,serif;font-weight:700;margin:0}
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 24px 60px}
+  .brand{display:flex;align-items:center;gap:10px;font-family:Fraunces,serif;font-size:22px;font-weight:700;white-space:nowrap}
+  @media (max-width:480px){.brand{font-size:19px}.wrap{padding:20px 16px 48px}.card{padding:24px}.col{padding:22px}}
+  header.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:24px}
+  .me{color:var(--muted);font-size:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:32px}
+  .center{max-width:480px;margin:8vh auto 0;position:relative}
+  .center h1{font-size:34px;line-height:1.15;margin-bottom:12px}
+  p.lead{color:var(--muted);margin:0 0 20px}
+  label{display:block;font-size:14px;font-weight:600;margin:0 0 6px}
+  .sr{position:absolute;left:-9999px}
+  input[type=email],input[type=text],textarea{width:100%;padding:12px 14px;border:1px solid var(--field);border-radius:12px;background:#fff;font:inherit;color:inherit}
+  input:focus,textarea:focus{outline:3px solid #EFE8F7;border-color:var(--ring)}
+  button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:12px 18px;font-weight:600}
+  .btn{background:var(--ink);color:#fff;width:100%;min-height:50px}
+  .btn:disabled{opacity:.5;cursor:default}
+  .btn-outline{background:#fff;color:var(--ink);border:1px solid var(--ink);white-space:nowrap}
+  .btn-ghost{background:transparent;color:var(--my-ink);padding:6px 8px;font-weight:500;text-decoration:underline}
+  .btn-small{background:var(--th-tint);color:var(--th-ink);padding:8px 14px;font-size:14px}
+  .row{display:flex;gap:10px;margin-top:14px}
+  .msg{margin-top:14px;font-size:14px;padding:10px 12px;border-radius:10px}
+  .msg.err{background:#fde8e8;color:#991b1b}
+  .msg.ok{background:var(--ok-bg);color:var(--ok-ink)}
+  .hidden{display:none!important}
+  .divider{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;margin:20px 0 12px}
+  .divider:before,.divider:after{content:"";flex:1;height:1px;background:var(--line)}
+  .blob{position:fixed;width:220px;height:150px;border-radius:22px;z-index:-1}
+  .blob.pink{background:var(--my-tint);left:8vw;top:14vh;transform:rotate(-8deg)}
+  .blob.blue{background:var(--th-tint);right:8vw;bottom:14vh;transform:rotate(7deg)}
+  @media (max-width:900px){.blob{display:none}}
+  .avatars{display:flex;gap:8px;margin-bottom:16px}
+  .avatars span{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:600}
+
+  .pill{display:inline-flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:14px}
+  .dot{width:9px;height:9px;border-radius:50%;background:#D8CFD4;display:inline-block}
+  .status{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:20px}
+
+  .holdcard{text-align:center;margin-bottom:24px;display:flex;flex-direction:column;align-items:center;gap:14px}
+  .holdcard h1{font-size:28px}
+  .holdwrap{position:relative;width:196px;height:196px}
+  .holdwrap svg{position:absolute;inset:0;transform:rotate(-90deg);pointer-events:none}
+  .hold{position:absolute;left:14px;top:14px;width:168px;height:168px;border-radius:50%;background:var(--yes);color:var(--yes-ink);
+        font-family:Fraunces,serif;font-size:36px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;
+        user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;transition:transform .12s,background .12s}
+  .hold small{font-family:Inter,sans-serif;font-size:13px;font-weight:500}
+  .hold.pressed{background:var(--yes-on);transform:scale(.95)}
+  .hold:disabled{background:#E6E0E8;color:#8E8592;cursor:default}
+  .timer{width:180px;height:180px;border-radius:50%;background:var(--ok-bg);border:6px solid var(--ok);display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--ok-ink)}
+  .timer b{font-family:Fraunces,serif;font-size:34px}
+  .timer span{font-size:13px;font-weight:500}
+  .people{display:flex;justify-content:center;gap:28px;font-size:14px;color:var(--muted);flex-wrap:wrap}
+  .people > span{display:inline-flex;align-items:center;gap:8px}
+  .people b{color:var(--ink)}
+  .hint{color:var(--muted);margin:0;font-size:15px;min-height:22px}
+
+  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start}
+  @media (max-width:760px){.grid{grid-template-columns:1fr}}
+  .col{border-radius:22px;padding:28px;display:flex;flex-direction:column;gap:14px}
+  .col h2{font-size:24px}
+  .col .sub{font-size:14px;margin-top:4px}
+  .col.mine{background:var(--my-bg);border:1px solid var(--my-line)}
+  .col.mine h2{color:var(--my-ink)} .col.mine .sub{color:var(--my-sub)}
+  .col.mine textarea{border-color:var(--my-strong);border-radius:14px;min-height:92px;resize:vertical}
+  .col.mine .btn{background:var(--my-btn)}
+  .col.theirs{background:var(--th-bg);border:1px solid var(--th-line)}
+  .col.theirs h2{color:var(--th-ink)} .col.theirs .sub{color:var(--th-sub)}
+  .notes{display:flex;flex-direction:column;gap:10px}
+  .note{border-radius:16px;padding:14px 16px;white-space:pre-wrap;word-wrap:break-word;position:relative;font-size:15px}
+  .mine .note{background:var(--my-tint)}
+  .theirs .note{background:var(--th-tint)}
+  .note .when{display:block;font-size:12px;margin-top:6px}
+  .mine .note .when{color:#8A5368} .theirs .note .when{color:var(--th-sub)}
+  .note .del{position:absolute;top:6px;right:6px;background:none;color:#8A5368;padding:4px 8px;font-size:13px;font-weight:500}
+  .note.locked{height:60px;display:flex;align-items:center;gap:10px;color:var(--th-ink);font-size:14px;font-weight:500;white-space:normal}
+  .empty{font-size:14px;padding:14px;border:1px dashed;border-radius:14px;text-align:center}
+  .mine .empty{color:var(--my-sub);border-color:var(--my-strong)}
+  .theirs .empty{color:var(--th-sub);border-color:var(--th-strong)}
+  footer{margin-top:40px;text-align:center}
+  footer .btn-ghost{color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="blob pink" aria-hidden="true"></div>
+<div class="blob blue" aria-hidden="true"></div>
+<div class="wrap">
+
+  <section id="v-config" class="center card hidden">
+    <h1>One step left</h1>
+    <p class="lead">Fill in <code>SUPABASE_URL</code> and <code>SUPABASE_ANON_KEY</code> near the end of this file.</p>
+  </section>
+
+  <section id="v-loading" class="center hidden"><p class="lead">Loading…</p></section>
+
+  <!-- Sign in -->
+  <section id="v-login" class="center hidden">
+    <div class="brand" style="margin-bottom:24px">
+      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="11" cy="15" r="10" fill="#F4B3C6"/><circle cx="19" cy="15" r="10" fill="#A9D3EE" fill-opacity="0.85"/></svg>
+      Secret Notes
+    </div>
+    <div class="card">
+      <h1>Sign in with your email</h1>
+      <p class="lead">We’ll send you a link to get in. First time here? Your account is created automatically.</p>
+      <form id="f-login">
+        <label for="login-email">Your email</label>
+        <input id="login-email" type="email" required autocomplete="email" placeholder="you@email.com">
+        <div class="row"><button class="btn" id="b-login">Send me the link</button></div>
+      </form>
+      <div id="code-box" class="hidden">
+        <div class="divider">or type the code from the email</div>
+        <form id="f-code" class="row" style="margin-top:0">
+          <label for="login-code" class="sr">Six-digit code</label>
+          <input id="login-code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code" style="letter-spacing:2px">
+          <button class="btn-outline">Sign in</button>
+        </form>
+      </div>
+      <div id="login-msg" class="msg hidden"></div>
+    </div>
+  </section>
+
+  <!-- App -->
+  <section id="v-app" class="hidden">
+    <header class="top">
+      <div class="brand">
+        <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="11" cy="15" r="10" fill="#F4B3C6"/><circle cx="19" cy="15" r="10" fill="#A9D3EE" fill-opacity="0.85"/></svg>
+        Secret Notes
+      </div>
+      <div class="me"><span id="me-email"></span><button class="btn-ghost" id="b-logout">Sign out</button></div>
+    </header>
+
+    <!-- Invite -->
+    <div id="v-create" class="center card hidden" style="margin-top:6vh">
+      <div class="avatars" aria-hidden="true">
+        <span style="background:var(--my-tint);border:2px solid var(--my-strong);color:var(--my-ink)">You</span>
+        <span style="background:var(--th-tint);border:2px dashed var(--th-strong);color:var(--th-ink);font-size:20px">+</span>
+      </div>
+      <h1>Invite the other person</h1>
+      <p class="lead">They’ll get an email to join. From then on, you can each leave notes the other can’t read — until you both hold the Yes button at the same time.</p>
+      <form id="f-create">
+        <label for="partner-email">Their email</label>
+        <input id="partner-email" type="email" required placeholder="them@email.com">
+        <div class="row"><button class="btn" id="b-create">Send invite</button></div>
+      </form>
+      <p style="margin:14px 0 0;font-size:13px;color:var(--muted)">Each person can only be in one space.</p>
+      <div id="create-msg" class="msg hidden"></div>
+    </div>
+
+    <!-- Space -->
+    <div id="v-space" class="hidden">
+      <div class="status">
+        <span class="pill"><span class="dot" id="partner-dot"></span><span id="partner-line"></span></span>
+        <span id="invite-actions" class="hidden"><button class="btn-small" id="b-resend">Resend invite</button></span>
+      </div>
+      <div id="space-msg" class="msg hidden" style="margin:-8px 0 18px"></div>
+
+      <section class="card holdcard">
+        <h1>Ready to read each other’s notes?</h1>
+        <div id="hold-area">
+          <div class="holdwrap">
+            <svg width="196" height="196" viewBox="0 0 196 196" aria-hidden="true">
+              <circle cx="98" cy="98" r="92" fill="none" stroke="var(--ring-track)" stroke-width="6"/>
+              <circle id="ring" cx="98" cy="98" r="92" fill="none" stroke="var(--ring)" stroke-width="6" stroke-linecap="round"/>
+            </svg>
+            <button class="hold" id="b-hold" aria-label="Hold Yes together for 3 seconds">Yes<small>press and hold</small></button>
+          </div>
+        </div>
+        <div id="timer-area" class="timer hidden" role="timer"><b id="countdown">30:00</b><span>left to read</span></div>
+        <div class="people" id="people">
+          <span><span class="dot" id="me-dot"></span><span>You:</span><b id="me-hold">not holding</b></span>
+          <span><span class="dot" id="pa-dot"></span><span id="partner-name-short">They:</span><b id="pa-hold">not holding</b></span>
+        </div>
+        <p class="hint" id="hold-hint"></p>
+      </section>
+
+      <div class="grid">
+        <section class="col mine">
+          <div>
+            <h2>Your notes</h2>
+            <div class="sub" id="my-sub">They can’t see these until you both say yes.</div>
+          </div>
+          <form id="f-note" style="display:flex;flex-direction:column;gap:14px">
+            <label for="note-body" class="sr">New note</label>
+            <textarea id="note-body" maxlength="5000" placeholder="Write something…"></textarea>
+            <button class="btn" id="b-note">Save note</button>
+          </form>
+          <div id="my-notes" class="notes"></div>
+        </section>
+        <section class="col theirs">
+          <div>
+            <h2 id="partner-title">Their notes</h2>
+            <div class="sub" id="partner-sub"></div>
+          </div>
+          <div id="partner-notes" class="notes"></div>
+        </section>
+      </div>
+
+      <footer><button class="btn-ghost" id="b-delete">Delete this space and all notes</button></footer>
+    </div>
+  </section>
+</div>
+
+<script>
+/* ============ CONFIG ============ */
+const SUPABASE_URL = "https://qvbwyzqyxthvavalsdwf.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_FyuLIA9n4bmwFEjO1VTbHg_A-zX2ogV";
+/* ================================ */
+
+const $ = id => document.getElementById(id);
+const views = ["v-config","v-loading","v-login","v-app"];
+function show(id){ views.forEach(v => $(v).classList.toggle("hidden", v !== id)); }
+function msg(el, text, kind="err"){ const m=$(el); if(!text){m.classList.add("hidden");return;} m.textContent=text; m.className="msg "+kind; }
+function esc(s){ return s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function fmtDate(iso){ return new Date(iso).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}); }
+const LOCK_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+
+const ERR = {
+  bad_email:"That email doesn’t look right.",
+  same_email:"You need to invite someone else, not yourself.",
+  already_in_space:"You already have a space (or were invited to one).",
+  partner_busy:"That person is already in another space.",
+  not_authenticated:"Your session expired. Please sign in again.",
+};
+function errText(e){
+  const m = (e && (e.message || e.error_description)) || String(e);
+  for (const k in ERR) if (m.includes(k)) return ERR[k];
+  if (/rate limit|security purposes|seconds/i.test(m)) return "Please wait a minute before requesting another email.";
+  return "Something went wrong: " + m;
+}
+
+if (SUPABASE_URL.startsWith("PEGAR")) { show("v-config"); throw new Error("Supabase not configured"); }
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  auth: { flowType: "implicit", persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+});
+// Separate client with no session, only used to send the invite email
+const sbInvite = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "ns-invite" }
+});
+
+let user = null, space = null, pollTimer = null, tickTimer = null, holding = false;
+let lastRevealed = null, lastPartnerCount = null, clockOffset = 0, togetherAt = 0, togetherBase = 0;
+let pendingEmail = "";
+const partnerName = () => { if (!space) return "They"; const n = space.partner_email.split("@")[0]; return n.charAt(0).toUpperCase() + n.slice(1); };
+
+/* ---------- Sign in ---------- */
+$("f-login").addEventListener("submit", async e => {
+  e.preventDefault();
+  const email = $("login-email").value.trim().toLowerCase();
+  $("b-login").disabled = true; msg("login-msg", "");
+  const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
+  $("b-login").disabled = false;
+  if (error) return msg("login-msg", errText(error));
+  pendingEmail = email;
+  $("code-box").classList.remove("hidden");
+  msg("login-msg", "Done! Check your email (and your spam folder) and tap the link, or type the code here.", "ok");
+});
+$("f-code").addEventListener("submit", async e => {
+  e.preventDefault();
+  const token = $("login-code").value.replace(/\s/g, "");
+  const { error } = await sb.auth.verifyOtp({ email: pendingEmail, token, type: "email" });
+  if (error) msg("login-msg", "That code isn’t right or has expired. Request a new one.");
+});
+$("b-logout").addEventListener("click", async () => { await release(); await sb.auth.signOut(); });
+
+/* ---------- Invite ---------- */
+async function sendInvite(email){
+  return sbInvite.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } });
+}
+$("f-create").addEventListener("submit", async e => {
+  e.preventDefault();
+  const email = $("partner-email").value.trim().toLowerCase();
+  $("b-create").disabled = true; msg("create-msg", "");
+  const { data, error } = await sb.rpc("create_space", { partner_email: email });
+  if (error) { $("b-create").disabled = false; return msg("create-msg", errText(error)); }
+  const inv = await sendInvite(email);
+  $("b-create").disabled = false;
+  applySpace(data);
+  if (inv.error) msg("space-msg", "Your space is ready, but the invite email didn’t go out: " + errText(inv.error) + " Try “Resend invite”.");
+  else msg("space-msg", "Invite sent to " + email + ".", "ok");
+});
+$("b-resend").addEventListener("click", async () => {
+  if (!space) return;
+  const { error } = await sendInvite(space.partner_email);
+  msg("space-msg", error ? errText(error) : "Invite sent again to " + space.partner_email + ".", error ? "err" : "ok");
+});
+$("b-delete").addEventListener("click", async () => {
+  if (!confirm("Delete this space and ALL notes from both of you? This can’t be undone.")) return;
+  const { error } = await sb.rpc("delete_space");
+  if (error) return msg("space-msg", errText(error));
+  space = null; renderSpace();
+});
+
+/* ---------- Notes ---------- */
+$("f-note").addEventListener("submit", async e => {
+  e.preventDefault();
+  const body = $("note-body").value.trim();
+  if (!body || !space) return;
+  $("b-note").disabled = true;
+  const { error } = await sb.from("notes").insert({ pair_id: space.id, body });
+  $("b-note").disabled = false;
+  if (error) return msg("space-msg", errText(error));
+  $("note-body").value = ""; loadNotes();
+});
+async function loadNotes(){
+  if (!space) return;
+  const { data, error } = await sb.from("notes").select("id,author,body,created_at").eq("pair_id", space.id).order("created_at", { ascending: false });
+  if (error) return msg("space-msg", errText(error));
+  const mine = data.filter(n => n.author === user.id);
+  const theirs = data.filter(n => n.author !== user.id);
+  $("my-notes").innerHTML = mine.length ? mine.map(n =>
+    `<div class="note">${esc(n.body)}<span class="when">${fmtDate(n.created_at)}</span><button class="del" data-id="${n.id}" aria-label="Delete note">✕</button></div>`).join("")
+    : `<div class="empty">You haven’t written anything yet.</div>`;
+  renderPartnerNotes(theirs);
+}
+$("my-notes").addEventListener("click", async e => {
+  const id = e.target.dataset && e.target.dataset.id; if (!id) return;
+  if (!confirm("Delete this note?")) return;
+  await sb.from("notes").delete().eq("id", id); loadNotes();
+});
+function renderPartnerNotes(theirs){
+  const box = $("partner-notes");
+  if (!space) return;
+  if (space.revealed) {
+    box.innerHTML = theirs.length ? theirs.map(n => `<div class="note">${esc(n.body)}<span class="when">${fmtDate(n.created_at)}</span></div>`).join("")
+      : `<div class="empty">No notes from ${esc(partnerName())}.</div>`;
+  } else {
+    const c = space.partner_note_count;
+    box.innerHTML = c ? Array.from({length: Math.min(c, 12)}, () => `<div class="note locked">${LOCK_SVG}Hidden note</div>`).join("")
+      : `<div class="empty">${space.partner_joined ? "No notes yet." : "They haven’t joined yet."}</div>`;
+  }
+}
+
+/* ---------- Hold-together button ---------- */
+const btn = $("b-hold");
+const ring = $("ring"); const CIRC = 2 * Math.PI * 92;
+ring.style.strokeDasharray = CIRC; ring.style.strokeDashoffset = CIRC;
+
+async function tick(){
+  if (!holding) return;
+  const { data, error } = await sb.rpc("hold_tick");
+  if (error) { msg("space-msg", errText(error)); return; }
+  if (holding) applySpace(data);
+}
+function press(e){
+  if (btn.disabled || holding) return;
+  e.preventDefault();
+  if (e.pointerId !== undefined) { try { btn.setPointerCapture(e.pointerId); } catch(_){} }
+  holding = true; btn.classList.add("pressed");
+  tick(); tickTimer = setInterval(tick, 600);
+  updateHoldUI();
+}
+async function release(){
+  if (!holding) return;
+  holding = false; btn.classList.remove("pressed");
+  clearInterval(tickTimer); tickTimer = null;
+  updateHoldUI();
+  const { data } = await sb.rpc("hold_release");
+  if (data) applySpace(data);
+}
+btn.addEventListener("pointerdown", press);
+["pointerup","pointercancel","lostpointercapture"].forEach(ev => btn.addEventListener(ev, release));
+btn.addEventListener("contextmenu", e => e.preventDefault());
+btn.addEventListener("keydown", e => { if ((e.key === " " || e.key === "Enter") && !e.repeat) press(e); });
+btn.addEventListener("keyup", e => { if (e.key === " " || e.key === "Enter") release(); });
+window.addEventListener("blur", release);
+document.addEventListener("visibilitychange", () => { if (document.hidden) release(); });
+
+function serverNow(){ return Date.now() + clockOffset; }
+function updateHoldUI(){
+  if (!space) return;
+  const meOn = holding, paOn = space.partner_holding;
+  $("me-hold").textContent = meOn ? "holding" : "not holding";
+  $("pa-hold").textContent = paOn ? "holding" : "not holding";
+  $("me-dot").style.background = meOn ? "var(--my-dot)" : "";
+  $("pa-dot").style.background = paOn ? "var(--th-dot)" : "";
+  const name = partnerName();
+  let hint = "";
+  if (!space.partner_joined) hint = "Once " + name + " joins, you can use the button together.";
+  else if (space.revealed) hint = "Unlocked! " + name + "’s notes are visible for 30 minutes.";
+  else if (meOn && paOn) hint = "You’re both holding! Don’t let go…";
+  else if (meOn) hint = "Waiting for " + name + " to hold it too…";
+  else if (paOn) hint = name + " is holding it. Hold it too!";
+  else hint = "You both need to hold it for " + space.hold_required + " seconds at the same time.";
+  $("hold-hint").textContent = hint;
+}
+function animate(){
+  let p = 0;
+  if (space && holding && space.partner_holding && !space.revealed) {
+    const t = togetherBase + (Date.now() - togetherAt) / 1000;
+    p = Math.min(1, t / space.hold_required);
+  }
+  ring.style.strokeDashoffset = CIRC * (1 - p);
+  if (space && space.revealed) {
+    const left = Math.max(0, Date.parse(space.reveal_until) - serverNow());
+    const m = Math.floor(left / 60000), s = Math.floor(left % 60000 / 1000);
+    $("countdown").textContent = m + ":" + String(s).padStart(2, "0");
+    if (left <= 0) refresh();
+  }
+  requestAnimationFrame(animate);
+}
+
+/* ---------- State ---------- */
+function applySpace(data){
+  const prevRevealed = lastRevealed, prevCount = lastPartnerCount;
+  space = data;
+  if (space) {
+    clockOffset = Date.parse(space.server_now) - Date.now();
+    togetherBase = Number(space.together_seconds) || 0; togetherAt = Date.now();
+    lastRevealed = space.revealed; lastPartnerCount = space.partner_note_count;
+  }
+  renderSpace();
+  if (space && (prevRevealed !== space.revealed || prevCount !== space.partner_note_count)) loadNotes();
+}
+function renderSpace(){
+  $("v-create").classList.toggle("hidden", !!space);
+  $("v-space").classList.toggle("hidden", !space);
+  if (!space) return;
+  const email = space.partner_email, name = partnerName();
+  $("partner-line").textContent = space.partner_joined ? email + " is in the space" : "You invited " + email + " · they haven’t joined yet";
+  $("partner-dot").style.background = space.partner_joined ? "var(--ok)" : "";
+  $("invite-actions").classList.toggle("hidden", space.partner_joined || !space.i_invited);
+  $("partner-title").textContent = name + "’s notes";
+  $("partner-name-short").textContent = name + ":";
+  $("my-sub").textContent = name + " can’t see these until you both say yes.";
+  if (space.revealed) $("partner-sub").textContent = "Visible for the next 30 minutes.";
+  else {
+    const c = space.partner_note_count;
+    $("partner-sub").textContent = c ? `${name} left ${c} note${c > 1 ? "s" : ""}. They unlock for 30 minutes when you both hold Yes.`
+                                     : "Notes unlock for 30 minutes when you both hold Yes.";
+  }
+  $("hold-area").classList.toggle("hidden", space.revealed);
+  $("timer-area").classList.toggle("hidden", !space.revealed);
+  $("people").classList.toggle("hidden", space.revealed);
+  btn.disabled = !space.partner_joined || space.revealed;
+  if (btn.disabled && holding) release();
+  updateHoldUI();
+}
+async function refresh(){
+  if (!user || holding) return;
+  const { data, error } = await sb.rpc("my_space");
+  if (error) { if (/not_authenticated|JWT/i.test(error.message)) return; return msg("space-msg", errText(error)); }
+  applySpace(data);
+}
+
+sb.auth.onAuthStateChange((_event, session) => {
+  const newUser = session ? session.user : null;
+  if ((newUser && newUser.id) === (user && user.id)) return;
+  user = newUser;
+  clearInterval(pollTimer); pollTimer = null;
+  if (!user) { space = null; lastRevealed = lastPartnerCount = null; show("v-login"); return; }
+  if (location.hash.includes("access_token")) history.replaceState(null, "", location.pathname);
+  $("me-email").textContent = user.email;
+  show("v-app");
+  lastRevealed = lastPartnerCount = null;
+  refresh().then(() => { if (!space) renderSpace(); });
+  pollTimer = setInterval(refresh, 1500);
+});
+
+show("v-loading");
+sb.auth.getSession().then(({ data }) => { if (!data.session && !location.hash.includes("access_token")) show("v-login"); });
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
